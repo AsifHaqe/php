@@ -57,3 +57,47 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Doctor account setup
+
+Doctor accounts use user type `2`; patient registration always creates user type `0`.
+To provision the demo doctor account, first add a doctor profile through the admin
+dashboard. Set `DOCTOR_NAME` in `.env` to exactly match that profile's name and set
+`DOCTOR_PASSWORD` to a private password of at least 8 characters. Then run:
+
+```bash
+php artisan db:seed --class=DoctorAccountSeeder
+```
+
+Sign in with `doctor@gmail.com` and the configured password. The doctor dashboard
+shows only appointments requested for the matching doctor profile. Re-running this
+seeder resets the account password to the current `DOCTOR_PASSWORD` value.
+
+## Production deployment checklist
+
+- Configure environment variables in the hosting provider; do not commit `.env`.
+  Set `APP_ENV=production`, `APP_DEBUG=false`, a valid `APP_KEY`, the public
+  `APP_URL`, and production database and mail settings.
+- Point the web server document root at the project's `public` directory, enable
+  HTTPS, and ensure `storage` and `bootstrap/cache` are writable by the app.
+- Install production dependencies and build frontend assets:
+
+  ```bash
+  composer install --no-dev --optimize-autoloader
+  npm ci
+  npm run build
+  ```
+
+- After configuring the production database, run migrations and warm Laravel's
+  caches:
+
+  ```bash
+  php artisan migrate --force
+  php artisan config:cache
+  php artisan route:cache
+  php artisan view:cache
+  ```
+
+- Provision the administrator and doctor profile through the intended setup
+  process. Configure `DOCTOR_NAME` and `DOCTOR_PASSWORD` on the host before
+  running the doctor seeder.

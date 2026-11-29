@@ -30,6 +30,24 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    public function test_doctors_are_redirected_to_their_dashboard(): void
+    {
+        $doctor = User::factory()->create(['usertype' => '2']);
+
+        $response = $this->actingAs($doctor)->get(route('dashboard'));
+
+        $response->assertRedirect(route('doctor.dashboard'));
+    }
+
+    public function test_doctors_cannot_access_admin_appointment_routes(): void
+    {
+        $doctor = User::factory()->create(['usertype' => '2']);
+
+        $this->actingAs($doctor)
+            ->get(route('show_appointment'))
+            ->assertForbidden();
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
         $user = User::factory()->create();

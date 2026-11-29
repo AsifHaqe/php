@@ -130,7 +130,13 @@
                 <td>{{$appoints->date}}</td>
                 <td>{{$appoints->message}}</td>
                 <td>{{$appoints->status}}</td>
-                <td><a class = "btn btn-danger" onclick="return confirm('Are you sure you want to cancel this appointment?')" href="{{ route('cancel-appointment', ['id' => $appoints->id]) }}">Cancel</a></td>
+                <td>
+                    <form method="POST" action="{{ route('cancel-appointment', ['id' => $appoints->id]) }}">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to cancel this appointment?')">Cancel</button>
+                    </form>
+                </td>
             </tr>
             @endforeach
 

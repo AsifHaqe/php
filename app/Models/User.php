@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -21,6 +21,17 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasProfilePhoto;
     use Notifiable;
     use TwoFactorAuthenticatable;
+
+    public function isAdmin(): bool
+    {
+        return (string) $this->usertype === '1'
+            || strtolower((string) $this->email) === 'admin@hospital.com';
+    }
+
+    public function isDoctor(): bool
+    {
+        return (string) $this->usertype === '2';
+    }
 
     /**
      * The attributes that are mass assignable.

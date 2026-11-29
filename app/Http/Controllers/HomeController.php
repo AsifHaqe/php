@@ -2,33 +2,33 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\support\Facades\Auth;
-use Illuminate\Support\Facades\Schema;
-use App\Models\User;
-use App\Models\Doctor;
 use App\Models\Appointment;
+use App\Models\Doctor;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 
 class HomeController extends Controller
 {
-    protected function isAdminUser($user): bool
-    {
-        return ((string) ($user->usertype ?? '0')) === '1'
-            || strtolower((string) ($user->email ?? '')) === 'admin@hospital.com';
-    }
-
     public function redirect()
     {
         if (! Auth::check()) {
             return redirect()->route('login');
         }
 
-        if ($this->isAdminUser(Auth::user())) {
+        $user = Auth::user();
+
+        if ($user->isAdmin()) {
             return redirect()->route('admin.dashboard');
         }
 
+        if ($user->isDoctor()) {
+            return redirect()->route('doctor.dashboard');
+        }
+
         $doctors = Schema::hasTable('doctors') ? Doctor::all() : collect();
+
         return view('dashboard', compact('doctors'));
     }
 
@@ -38,26 +38,76 @@ class HomeController extends Controller
             return redirect()->route('login');
         }
 
-        if (! $this->isAdminUser(Auth::user())) {
+        if (! Auth::user()->isAdmin()) {
             return redirect()->route('dashboard');
         }
 
         return view('admin.home');
     }
 
-    public function index(){
-        $doctors = Schema::hasTable('users') ? User::where('usertype', '0')->get() : collect();
+    public function index()
+    {
+        $doctors = Schema::hasTable('doctors') ? Doctor::all() : collect();
+
         return view('dashboard', compact('doctors'));
     }
+
+    public function doctorDashboard()
+    {
+        $user = Auth::user();
+
+        if (! $user->isDoctor()) {
+            return redirect()->route('dashboard');
+        }
+
+        $appointments = Appointment::query()
+            ->where('doctor', $user->name)
+            ->latest('date')
+            ->get();
+
+        $totalAppointments = $appointments->count();
+        $pendingAppointments = $appointments->filter(
+            fn (Appointment $appointment): bool => strtolower((string) $appointment->status) === 'in progress'
+        )->count();
+        $approvedAppointments = $appointments->filter(
+            fn (Appointment $appointment): bool => strtolower((string) $appointment->status) === 'approved'
+        )->count();
+        $cancelledAppointments = $appointments->filter(
+            fn (Appointment $appointment): bool => in_array(
+                strtolower((string) $appointment->status),
+                ['cancelled', 'canceled'],
+                true
+            )
+        )->count();
+
+        return view('doctor.dashboard', compact(
+            'appointments',
+            'totalAppointments',
+            'pendingAppointments',
+            'approvedAppointments',
+            'cancelledAppointments'
+        ));
+    }
+
     //Appointment function
-    public function appointment(Request $request){
+    public function appointment(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'max:30'],
+            'doctor' => ['required', 'string', 'exists:doctors,name'],
+            'date' => ['required', 'date'],
+            'message' => ['nullable', 'string', 'max:2000'],
+        ]);
+
         $data = new Appointment;
-        $data->name = $request->name;
-        $data->email = $request->email;
-        $data->phone = $request->phone;
-        $data->doctor = $request->doctor;   
-        $data->date = $request->date;
-        $data->message = $request->message;
+        $data->name = $validated['name'];
+        $data->email = $validated['email'];
+        $data->phone = $validated['phone'];
+        $data->doctor = $validated['doctor'];
+        $data->date = $validated['date'];
+        $data->message = $validated['message'] ?? null;
         $data->status = 'In progress';
         if (Auth::id()) {
             $data->user_id = Auth::id();
@@ -78,9 +128,19 @@ class HomeController extends Controller
 
         return view ('my_appointment');
     }
-    public function cancelAppointment($id){
-        $data = Appointment::find($id);
-        $data->delete();
+    public function cancelAppointment($id)
+    {
+        $appointment = Appointment::findOrFail($id);
+        $user = Auth::user();
+
+        abort_unless(
+            ! $user->isDoctor()
+                && (string) $appointment->user_id === (string) $user->getAuthIdentifier(),
+            403
+        );
+
+        $appointment->delete();
+
         return redirect()->back()->with('message', 'Appointment cancelled successfully!');
     }
 }

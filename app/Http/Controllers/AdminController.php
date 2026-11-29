@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Doctor;
 use Illuminate\Http\Request;
 use App\Models\Appointment;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 
 
 class AdminController extends Controller
@@ -16,27 +18,23 @@ class AdminController extends Controller
 
     public function upload(Request $request)
     {
-        $doctor = new Doctor;
-        $doctor->name = $request->doctor_name;
-        $doctor->phone = $request->phone;
-        $doctor->speciality = $request->speciality;
-        $doctor->room_number = $request->room_number;
+        $validated = $request->validate([
+            'doctor_name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:30'],
+            'speciality' => ['required', 'string', 'max:255'],
+            'room_number' => ['required', 'string', 'max:50'],
+            'doctor_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
 
-        if($request->hasfile('doctor_image'))
-        {
-            $file = $request->file('doctor_image');
-            $extension = $file->getClientOriginalExtension();
-            $filename = time().'.'.$extension;
-            $file->move('doctorimage/', $filename);
-            $doctor->doctor_image = $filename;
-        }
-        else
-        {
-            return $request;
-            $doctor->doctor_image = '';
-        }
+        $doctor = new Doctor;
+        $doctor->name = $validated['doctor_name'];
+        $doctor->phone = $validated['phone'];
+        $doctor->speciality = $validated['speciality'];
+        $doctor->room_number = $validated['room_number'];
+        $doctor->doctor_image = $this->storeDoctorImage($request->file('doctor_image'));
 
         $doctor->save();
+
         return redirect()->back()->with('message', 'Doctor added successfully');
     }
 
@@ -46,61 +44,74 @@ class AdminController extends Controller
         return view('admin.show_appointment', compact('data'));
     }
 
-    public function show_Appointment()
+    public function approveAppointment($id)
     {
-        $data = Appointment::all();
-        return view('admin.show_appointment', compact('data'));
+        $appointment = Appointment::findOrFail($id);
+        $appointment->status = 'approved';
+        $appointment->save();
+
+        return redirect()->back();
     }
 
-    public function approveAppointment($id){
-        $data = Appointment::find($id);
-        $data->status = 'approved';
-        $data->save();
+    public function cancelAppointment($id)
+    {
+        $appointment = Appointment::findOrFail($id);
+        $appointment->status = 'canceled';
+        $appointment->save();
+
         return redirect()->back();
     }
-    public function cancelAppointment($id){
-        $data = Appointment::find($id);
-        $data->status = 'canceled';
-        $data->save();
-        return redirect()->back();
-    }
-    public function showDoctors(){
+
+    public function showDoctors()
+    {
         return view('admin.show_doctors', ['doctors' => Doctor::all()]);
     }
 
-    public function deleteDoctor($id){
-        $doctor = Doctor::find($id);
-        if ($doctor) {
-            $doctor->delete();
-            return redirect()->back()->with('message', 'Doctor deleted successfully');
-        } else {
-            return redirect()->back()->with('error', 'Doctor not found');
-        }
+    public function deleteDoctor($id)
+    {
+        Doctor::findOrFail($id)->delete();
+
+        return redirect()->back()->with('message', 'Doctor deleted successfully');
     }
 
-    //update doctor
-    public function updateDoctor($id){
-        return view('admin.update_doctor', ['doctor' => Doctor::find($id)]);
+    public function updateDoctor($id)
+    {
+        return view('admin.update_doctor', ['doctor' => Doctor::findOrFail($id)]);
     }
-    //edit doctor
-    public function editDoctor(Request $request, $id){
-        $doctor = Doctor::find($id);
-        if ($doctor) {
-            $doctor->name = $request->input('name', $doctor->name);
-            $doctor->phone = $request->input('phone', $doctor->phone);
-            $doctor->speciality = $request->input('speciality', $doctor->speciality);
-            $doctor->room_number = $request->input('room_number', $doctor->room_number);
 
-            if ($request->hasFile('doctor_image')) {
-                $file = $request->file('doctor_image');
-                $extension = $file->getClientOriginalExtension();
-                $filename = time().'.'.$extension;
-                $file->move('doctorimage/', $filename);
-                $doctor->doctor_image = $filename;
-            }
+    public function editDoctor(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:30'],
+            'speciality' => ['required', 'string', 'max:255'],
+            'room_number' => ['required', 'string', 'max:50'],
+            'doctor_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
 
-            $doctor->save();
+        $doctor = Doctor::findOrFail($id);
+        $doctor->name = $validated['name'];
+        $doctor->phone = $validated['phone'];
+        $doctor->speciality = $validated['speciality'];
+        $doctor->room_number = $validated['room_number'];
+
+        if ($request->hasFile('doctor_image')) {
+            $doctor->doctor_image = $this->storeDoctorImage($request->file('doctor_image'));
         }
+
+        $doctor->save();
+
         return redirect()->back()->with('message', 'Doctor updated successfully');
+    }
+
+    private function storeDoctorImage(UploadedFile $image): string
+    {
+        $directory = public_path('doctorimage');
+        File::ensureDirectoryExists($directory);
+
+        $filename = $image->hashName();
+        $image->move($directory, $filename);
+
+        return $filename;
     }
 }

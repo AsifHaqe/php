@@ -26,12 +26,17 @@ class CreateNewUser implements CreatesNewUsers
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
         ])->validate();
 
-        return User::create([
+        $user = User::create([
             'name' => $input['name'],
             'email' => $input['email'],
             'phone' => $input['phone'] ?? null,
             'address' => $input['address'] ?? null,
             'password' => Hash::make($input['password']),
         ]);
+
+        $user->usertype = '0';
+        $user->save();
+
+        return $user;
     }
 }

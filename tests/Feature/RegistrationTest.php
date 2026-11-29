@@ -44,10 +44,12 @@ class RegistrationTest extends TestCase
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'usertype' => '2',
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
         ]);
 
         $this->assertAuthenticated();
+        $this->assertSame('0', (string) auth()->user()->usertype);
         $response->assertRedirect('/dashboard');
     }
 }

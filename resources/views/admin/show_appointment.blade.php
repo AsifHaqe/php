@@ -57,10 +57,16 @@
                         <td style = "padding:10px;">{{$appoint->message}}</td>
                         <td style = "padding:10px;">{{$appoint->status}}</td>
                         <td>
-                            <a class = "btn btn-success" href="{{url('approved', $appoint->id)}}">Approve</a>
+                            <form method="POST" action="{{ route('approved', $appoint->id) }}" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-success">Approve</button>
+                            </form>
                         </td>
                         <td>
-                            <a class = "btn btn-danger" href="{{url('canceled', $appoint->id)}}">Cancel</a>
+                            <form method="POST" action="{{ route('canceled', $appoint->id) }}" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-danger">Cancel</button>
+                            </form>
                         </td>
                     </tr>
                     @endforeach
@@ -71,12 +77,6 @@
          </div>
       
     <!-- container-scroller -->
-    @include('admin.script')
-  </body>
-</html>
-      
-    <!-- container-scroller -->
-    <!-- plugins:js -->
     @include('admin.script')
   </body>
 </html>
